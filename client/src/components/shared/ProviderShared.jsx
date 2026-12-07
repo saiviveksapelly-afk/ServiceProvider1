@@ -1,0 +1,17 @@
+import { Link } from 'react-router-dom';
+import { ArrowDownToLine, ArrowRight, Check, FileText, LoaderCircle, Plus, Sparkles, X } from 'lucide-react';
+import { statusMeta } from '../../constants/provider.js';
+
+function LoadingScreen() { return <div className="loading-screen"><span className="loading-brand"><Sparkles size={21} /></span><LoaderCircle className="spin" size={23} /><span>Loading your workspace</span></div>; }
+function Brand() { return <Link className="brand" to="/dashboard"><span className="brand-icon"><Sparkles size={18} /></span><span>Handy<span className="brand-dot">.</span>Pro</span></Link>; }
+function PageHeading({ eyebrow, title, description, action }) { return <div className="page-heading"><div><span className="eyebrow">{eyebrow}</span><h1>{title}</h1><p>{description}</p></div>{action}</div>; }
+function StatusPill({ status = 'draft' }) { const meta = statusMeta[status] || statusMeta.draft; const Icon = meta.icon; return <span className={`status-pill status-${meta.tone}`}><Icon size={14} />{meta.label}</span>; }
+function ContentLoader() { return <div className="content-loader"><LoaderCircle className="spin" size={23} /><span>Loading your information…</span></div>; }
+function ChecklistItem({ done, label }) { return <div className={`checklist-item ${done ? 'checklist-done' : ''}`}><span>{done ? <Check size={13} /> : <span className="checklist-empty" />}</span>{label}</div>; }
+function QuickAction({ icon: Icon, number, title, description, link, action }) { return <article className="quick-card"><div className="quick-card-top"><span className="quick-icon"><Icon size={19} /></span><span className="quick-number">{number}</span></div><h3>{title}</h3><p>{description}</p><Link to={link}>{action}<ArrowRight size={15} /></Link></article>; }
+function SectionHeading({ number, icon: Icon, title, description }) { return <div className="form-section-heading"><span className="section-icon"><Icon size={18} /></span><div><span className="section-number">SECTION {number}</span><h2>{title}</h2><p>{description}</p></div></div>; }
+function DocumentUpload({ type, title, hint, documents, disabled, busy, onUpload, onDelete }) {
+  const inputId = `file-${type}`; const typeDocuments = documents.filter((document) => document.documentType === type);
+  return <div className="document-upload-row"><div className="document-type-icon"><FileText size={18} /></div><div className="document-upload-copy"><strong>{title}{type !== 'other' && <i>Required</i>}</strong><span>{hint}</span>{typeDocuments.map((document) => <div className="uploaded-document" key={document.id}><a href={document.accessUrl} target="_blank" rel="noreferrer"><FileText size={14} />{document.fileName}<ArrowDownToLine size={13} /></a>{!disabled && <button type="button" onClick={() => onDelete(document.id)} aria-label={`Remove ${document.fileName}`}><X size={14} /></button>}</div>)}</div><label htmlFor={inputId} className={`button button-outline button-small document-choose ${disabled ? 'is-disabled' : ''}`}>{busy ? <LoaderCircle className="spin" size={15} /> : <Plus size={15} />}{typeDocuments.length ? 'Add another' : 'Choose file'}<input id={inputId} type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" disabled={disabled || busy} onChange={(event) => { onUpload(type, event.target.files?.[0]); event.target.value = ''; }} /></label></div>;
+}
+export { LoadingScreen, Brand, PageHeading, StatusPill, ContentLoader, ChecklistItem, QuickAction, SectionHeading, DocumentUpload };
