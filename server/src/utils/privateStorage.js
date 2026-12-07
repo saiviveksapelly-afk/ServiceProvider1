@@ -1,9 +1,11 @@
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import PrivateFile from '../models/PrivateFile.js';
 
 const localUploadsDirectory = path.resolve(fileURLToPath(new URL('../../uploads/private/', import.meta.url)));
 const contentTypeFor = (name) => ({ '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.pdf': 'application/pdf' })[path.extname(name).toLowerCase()];
+const isWorker = (env) => env?.RUNTIME_TARGET === 'cloudflare-workers';
 
 export const createStoredFileName = (mimeType) => {
   const extension = ({ 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'application/pdf': '.pdf' })[mimeType];
@@ -11,19 +13,14 @@ export const createStoredFileName = (mimeType) => {
   return `${crypto.randomUUID()}${extension}`;
 };
 
-export const storePrivateFile = async (file, env) => {
+export const storePrivateFile = async (file) => {
   const name = file.filename || createStoredFileName(file.mimetype);
-  if (env?.PROVIDER_FILES) {
-    await env.PROVIDER_FILES.put(name, file.buffer, {
-      httpMetadata: { contentType: file.mimetype },
-      customMetadata: { originalName: path.basename(file.originalname || name) },
-    });
-    return name;
-  }
-
-  const fs = await import('node:fs/promises');
-  await fs.mkdir(localUploadsDirectory, { recursive: true });
-  await fs.writeFile(path.join(localUploadsDirectory, name), file.buffer, { flag: 'wx' });
+  await PrivateFile.create({
+    _id: name,
+    originalName: path.basename(file.originalname || name).slice(0, 255),
+    contentType: file.mimetype || contentTypeFor(name) || 'application/octet-stream',
+    data: file.buffer,
+  });
   return name;
 };
 
@@ -31,7 +28,8 @@ const safeName = (name) => typeof name === 'string' && path.basename(name) === n
 
 export const deletePrivateFile = async (name, env) => {
   if (!safeName(name)) return;
-  if (env?.PROVIDER_FILES) return env.PROVIDER_FILES.delete(name);
+  const deleted = await PrivateFile.findByIdAndDelete(name);
+  if (deleted || isWorker(env)) return;
   const fs = await import('node:fs/promises');
   try { await fs.unlink(path.join(localUploadsDirectory, name)); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
@@ -39,11 +37,11 @@ export const deletePrivateFile = async (name, env) => {
 
 export const readPrivateFile = async (name, env) => {
   if (!safeName(name)) return null;
-  if (env?.PROVIDER_FILES) {
-    const object = await env.PROVIDER_FILES.get(name);
-    if (!object) return null;
-    return { body: new Uint8Array(await object.arrayBuffer()), contentType: object.httpMetadata?.contentType || contentTypeFor(name) };
-  }
+  const asset = await PrivateFile.findById(name).select('data contentType').exec();
+  if (asset) return { body: asset.data, contentType: asset.contentType || contentTypeFor(name) };
+  if (isWorker(env)) return null;
+
+  // Keep previously uploaded local files accessible during local development.
   const fs = await import('node:fs/promises');
   try {
     const body = await fs.readFile(path.join(localUploadsDirectory, name));

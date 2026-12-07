@@ -5,15 +5,10 @@
   "compatibility_date": "2026-12-07",
   "compatibility_flags": ["nodejs_compat"],
   "observability": { "enabled": true },
-  "r2_buckets": [
-    {
-      "binding": "PROVIDER_FILES",
-      "bucket_name": "service-provider-private-uploads"
-    }
-  ],
   "vars": {
     "NODE_ENV": "production",
+    "RUNTIME_TARGET": "cloudflare-workers",
     "JWT_EXPIRES_IN": "1d",
-    "CLIENT_ORIGIN": "https://replace-with-your-vercel-domain.vercel.app"
+    "CLIENT_ORIGIN": "https://service-provider1.vercel.app"
   }
 }
